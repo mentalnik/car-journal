@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1b1d20">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Бортжурнал">
+  <title>Бортжурнал</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="icon" href="icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <!-- Главная -->
+  <main id="home" class="screen">
+    <div class="hero">
+      <svg class="hero-art" viewBox="0 0 240 90" aria-hidden="true">
+        <path d="M14 66V50l26-6 30-24h70l36 24 46 8v14h-22M62 66h116M14 66h24M76 26l-22 18h112l-28-18zM112 26v18"/>
+        <circle cx="50" cy="66" r="12"/><circle cx="190" cy="66" r="12"/>
+      </svg>
+      <img id="car-photo" alt="Фото машины" hidden>
+      <label class="photo-btn">Выбрать фото
+        <input type="file" id="photo-input" accept="image/*">
+      </label>
+    </div>
+
+    <header class="car">
+      <h1 id="car-name"></h1>
+      <p id="car-info"></p>
+      <select id="car-select" aria-label="Выбрать машину" hidden></select>
+    </header>
+
+    <section class="odometer">
+      <div>
+        <h2>Пробег</h2>
+        <p class="big"><span id="mileage">—</span> <small>км</small></p>
+      </div>
+      <button type="button" class="btn small" id="edit-mileage">Обновить</button>
+    </section>
+
+    <!-- Заправки, где ещё не вписаны километры -->
+    <section id="missing" hidden>
+      <h2>Впиши километры</h2>
+      <ul class="rows" id="missing-list"></ul>
+    </section>
+
+    <section>
+      <h2>Ближайшее обслуживание</h2>
+      <ul class="service" id="home-service"></ul>
+      <button type="button" class="btn" data-screen="service">Всё обслуживание</button>
+    </section>
+
+    <section>
+      <h2 id="home-faults-title">Открытые неисправности</h2>
+      <ul class="rows" id="home-faults"></ul>
+    </section>
+
+    <section>
+      <h2>Траты за <span id="month">месяц</span></h2>
+      <p class="big"><span id="total">0</span> <small>₴</small></p>
+      <div class="share" aria-hidden="true"><i id="fuel-bar"></i><i id="repair-bar"></i></div>
+      <dl class="split">
+        <div><dt><b class="dot fuel-dot"></b>Топливо</dt><dd id="fuel-total">0 ₴</dd></div>
+        <div><dt><b class="dot repair-dot"></b>Ремонт</dt><dd id="repair-total">0 ₴</dd></div>
+      </dl>
+      <button type="button" class="btn" data-screen="expenses">Все расходы</button>
+    </section>
+  </main>
+
+  <!-- Лента -->
+  <main id="feed" class="screen" hidden>
+    <h1>Лента</h1>
+    <input type="search" id="search" placeholder="Поиск" aria-label="Поиск по записям" autocomplete="off">
+    <div class="chips" id="filters" role="group" aria-label="Фильтр">
+      <button type="button" data-filter="all" aria-pressed="true">Все</button>
+      <button type="button" data-filter="fuel" aria-pressed="false">Заправки</button>
+      <button type="button" data-filter="repair" aria-pressed="false">Ремонт</button>
+      <button type="button" data-filter="symptom" aria-pressed="false">Симптомы</button>
+    </div>
+    <div id="list"></div>
+  </main>
+
+  <!-- Неисправности -->
+  <main id="faults" class="screen" hidden>
+    <h1>Неисправности</h1>
+    <section>
+      <h2>Открытые</h2>
+      <ul class="rows" id="open-faults"></ul>
+    </section>
+    <section>
+      <h2>Решённые</h2>
+      <ul class="rows" id="resolved-faults"></ul>
+    </section>
+  </main>
+
+  <!-- Обслуживание и запчасти -->
+  <main id="service" class="screen" hidden>
+    <h1>Обслуживание</h1>
+    <section>
+      <ul class="service" id="service-list"></ul>
+      <button type="button" class="btn" id="add-item">Добавить пункт</button>
+    </section>
+    <section>
+      <h2>Запчасти: размеры и артикулы</h2>
+      <ul class="rows" id="parts-list"></ul>
+      <button type="button" class="btn" id="add-part">Добавить деталь</button>
+    </section>
+  </main>
+
+  <!-- Расходы -->
+  <main id="expenses" class="screen" hidden>
+    <h1>Расходы</h1>
+    <div class="chips" id="periods" role="group" aria-label="Период">
+      <button type="button" data-period="month" aria-pressed="true">Месяц</button>
+      <button type="button" data-period="year" aria-pressed="false">Год</button>
+      <button type="button" data-period="all" aria-pressed="false">Всё время</button>
+    </div>
+    <div class="stepper" id="stepper">
+      <button type="button" data-step="-1" aria-label="Раньше">‹</button>
+      <strong id="period-name"></strong>
+      <button type="button" data-step="1" aria-label="Позже">›</button>
+    </div>
+    <section>
+      <p class="big"><span id="sum-total">0</span> <small>₴</small></p>
+      <div class="share" aria-hidden="true"><i id="sum-fuel-bar"></i><i id="sum-repair-bar"></i></div>
+    </section>
+    <section>
+      <h2><b class="dot fuel-dot"></b>Топливо</h2>
+      <p class="sum" id="sum-fuel"></p>
+      <p class="empty" id="sum-fuel-parts"></p>
+    </section>
+    <section>
+      <h2><b class="dot repair-dot"></b>Ремонт</h2>
+      <p class="sum" id="sum-repair"></p>
+    </section>
+    <section>
+      <h2 id="breakdown-title"></h2>
+      <div id="breakdown"></div>
+    </section>
+  </main>
+
+  <!-- Ещё -->
+  <main id="more" class="screen" hidden>
+    <h1>Ещё</h1>
+    <section>
+      <h2>Машины</h2>
+      <ul class="rows" id="cars"></ul>
+      <button type="button" class="btn" id="add-car">Добавить машину</button>
+    </section>
+    <section>
+      <h2>Разделы</h2>
+      <button type="button" class="btn" data-screen="service">Обслуживание и запчасти</button>
+      <button type="button" class="btn" data-screen="expenses">Расходы</button>
+    </section>
+    <section>
+      <h2>Резервная копия</h2>
+      <p class="empty">Все машины, записи и фото в одном файле.</p>
+      <p class="empty" id="last-export"></p>
+      <button type="button" class="btn" id="export">Подготовить копию</button>
+      <button type="button" class="btn primary save-file" id="save-backup" hidden>Сохранить файл</button>
+      <label class="btn photo-add">Восстановить из копии
+        <input type="file" id="import" accept=".json,application/json">
+      </label>
+    </section>
+  </main>
+
+  <!-- Нижнее меню -->
+  <nav id="tabs" class="tabs">
+    <button type="button" class="tab" data-screen="home">Главная</button>
+    <button type="button" class="tab" data-screen="feed">Лента</button>
+    <button type="button" class="plus" id="plus" aria-label="Добавить запись">+</button>
+    <button type="button" class="tab" data-screen="faults">Поломки</button>
+    <button type="button" class="tab" data-screen="more">Ещё</button>
+  </nav>
+
+  <!-- Выбор типа записи -->
+  <div id="menu" class="menu" hidden>
+    <div class="menu-panel">
+      <button type="button" class="menu-item" data-new="fuel">Заправка</button>
+      <button type="button" class="menu-item" data-new="repair">Ремонт</button>
+      <button type="button" class="menu-item" data-new="symptom">Симптом</button>
+      <button type="button" class="menu-item muted" data-close>Отмена</button>
+    </div>
+  </div>
+
+  <!-- Обновление пробега -->
+  <div id="mileage-sheet" class="menu" hidden>
+    <form id="mileage-form" class="menu-panel" novalidate>
+      <label>Текущий пробег, км
+        <input type="text" name="mileage" inputmode="numeric" autocomplete="off" class="big-input">
+      </label>
+      <p class="error" role="alert" hidden></p>
+      <button type="submit" class="btn primary">Сохранить</button>
+      <button type="button" class="menu-item muted" data-close>Отмена</button>
+    </form>
+  </div>
+
+  <!-- Километры для уже сохранённой заправки -->
+  <div id="distance-sheet" class="menu" hidden>
+    <form id="distance-form" class="menu-panel" novalidate>
+      <p class="sheet-title" id="distance-title"></p>
+      <label>Проехал с прошлой заправки, км
+        <input type="text" name="distance" inputmode="numeric" autocomplete="off" class="big-input">
+      </label>
+      <p class="error" role="alert" hidden></p>
+      <button type="submit" class="btn primary">Сохранить</button>
+      <button type="button" class="menu-item muted" data-close>Отмена</button>
+    </form>
+  </div>
+
+  <!-- Заправка -->
+  <form id="fuel" class="screen form" hidden novalidate>
+    <header class="form-head">
+      <button type="button" class="link" data-cancel>Отмена</button>
+      <h1>Заправка</h1>
+    </header>
+
+    <label>Дата
+      <input type="date" name="date">
+    </label>
+    <div class="pair">
+      <label>Залил, л
+        <input type="text" name="liters" inputmode="decimal" autocomplete="off" class="big-input" placeholder="0">
+      </label>
+      <label>Сумма, ₴
+        <input type="text" name="cost" inputmode="decimal" autocomplete="off" class="big-input" placeholder="0">
+      </label>
+    </div>
+    <label>Проехал с прошлой заправки, км
+      <input type="text" name="distance" inputmode="numeric" autocomplete="off" class="big-input" placeholder="можно позже">
+    </label>
+    <label>АЗС
+      <input type="text" name="station" autocomplete="off">
+    </label>
+    <div class="hints" data-hints="station"></div>
+    <label>Заметка
+      <textarea name="note" rows="2"></textarea>
+    </label>
+
+    <button type="button" class="btn" id="toggle-additive" aria-expanded="false">Добавить присадку</button>
+    <fieldset id="additive" hidden>
+      <legend>Присадка</legend>
+      <label>Название
+        <input type="text" name="additiveName" autocomplete="off">
+      </label>
+      <div class="hints" data-hints="additiveName"></div>
+      <label>Количество
+        <input type="text" name="additiveAmount" inputmode="decimal" autocomplete="off">
+      </label>
+      <label>Цена, ₴
+        <input type="text" name="additivePrice" inputmode="decimal" autocomplete="off">
+      </label>
+    </fieldset>
+
+    <div class="photos">
+      <div class="thumbs"></div>
+      <label class="btn photo-add">Добавить фото
+        <input type="file" accept="image/*" multiple>
+      </label>
+    </div>
+
+    <p class="error" role="alert" hidden></p>
+    <button type="button" class="btn" data-delete hidden>Удалить запись</button>
+    <div class="save-bar">
+      <button type="submit" class="btn primary">Сохранить</button>
+    </div>
+  </form>
+
+  <!-- Ремонт -->
+  <form id="repair" class="screen form" hidden novalidate>
+    <header class="form-head">
+      <button type="button" class="link" data-cancel>Отмена</button>
+      <h1>Ремонт</h1>
+    </header>
+
+    <label>Дата
+      <input type="date" name="date">
+    </label>
+    <label>Что сделано
+      <textarea name="work" rows="2"></textarea>
+    </label>
+    <label>Деталь
+      <input type="text" name="part" autocomplete="off">
+    </label>
+    <div class="pair">
+      <label>Цена, ₴
+        <input type="text" name="price" inputmode="decimal" autocomplete="off" class="big-input" placeholder="0">
+      </label>
+      <label>Пробег, км
+        <input type="text" name="mileage" inputmode="numeric" autocomplete="off" class="big-input">
+      </label>
+    </div>
+    <label id="fault-field">Неисправность
+      <select name="faultId"></select>
+    </label>
+    <label class="check" id="resolve-field" hidden>
+      <input type="checkbox" name="resolve"> Неисправность решена
+    </label>
+    <label id="service-field">Пункт обслуживания
+      <select name="serviceId"></select>
+    </label>
+
+    <div class="photos">
+      <div class="thumbs"></div>
+      <label class="btn photo-add">Добавить фото
+        <input type="file" accept="image/*" multiple>
+      </label>
+    </div>
+
+    <p class="error" role="alert" hidden></p>
+    <button type="button" class="btn" data-delete hidden>Удалить запись</button>
+    <div class="save-bar">
+      <button type="submit" class="btn primary">Сохранить</button>
+    </div>
+  </form>
+
+  <!-- Симптом -->
+  <form id="symptom" class="screen form" hidden novalidate>
+    <header class="form-head">
+      <button type="button" class="link" data-cancel>Отмена</button>
+      <h1>Симптом</h1>
+    </header>
+
+    <label>Дата
+      <input type="date" name="date">
+    </label>
+    <label>Что случилось
+      <textarea name="what" rows="2"></textarea>
+    </label>
+    <label>При каких условиях
+      <textarea name="conditions" rows="2"></textarea>
+    </label>
+    <label class="check">
+      <input type="checkbox" name="isFault"> <span id="is-fault-text"></span>
+    </label>
+    <label class="check" id="resolved-field" hidden>
+      <input type="checkbox" name="resolved"> Решена
+    </label>
+
+    <div class="photos">
+      <div class="thumbs"></div>
+      <label class="btn photo-add">Добавить фото
+        <input type="file" accept="image/*" multiple>
+      </label>
+    </div>
+
+    <section id="linked" hidden>
+      <h2>Ремонт по этой неисправности</h2>
+      <ul class="rows" id="linked-list"></ul>
+      <button type="button" class="btn" id="add-fix">Записать ремонт</button>
+    </section>
+
+    <p class="error" role="alert" hidden></p>
+    <button type="button" class="btn" data-delete hidden>Удалить запись</button>
+    <div class="save-bar">
+      <button type="submit" class="btn primary">Сохранить</button>
+    </div>
+  </form>
+
+  <!-- Пункт обслуживания -->
+  <form id="item" class="screen form" hidden novalidate>
+    <header class="form-head">
+      <button type="button" class="link" data-cancel>Отмена</button>
+      <h1>Пункт</h1>
+    </header>
+
+    <label>Что обслуживать
+      <input type="text" name="name" autocomplete="off">
+    </label>
+    <fieldset>
+      <legend>Как часто</legend>
+      <div class="pair">
+        <label>Каждые, км
+          <input type="text" name="intervalKm" inputmode="numeric" autocomplete="off">
+        </label>
+        <label>Каждые, мес.
+          <input type="text" name="intervalMonths" inputmode="numeric" autocomplete="off">
+        </label>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>Делал в последний раз</legend>
+      <label>Дата
+        <input type="date" name="lastDate">
+      </label>
+      <label>Пробег, км
+        <input type="text" name="lastKm" inputmode="numeric" autocomplete="off">
+      </label>
+    </fieldset>
+    <fieldset>
+      <legend>Предупреждать «скоро», когда осталось</legend>
+      <div class="pair">
+        <label>Км
+          <input type="text" name="soonKm" inputmode="numeric" autocomplete="off">
+        </label>
+        <label>Дней
+          <input type="text" name="soonDays" inputmode="numeric" autocomplete="off">
+        </label>
+      </div>
+    </fieldset>
+
+    <p class="error" role="alert" hidden></p>
+    <button type="button" class="btn" id="mark-done" hidden>Сделал: записать ремонт</button>
+    <button type="button" class="btn" data-delete hidden>Удалить пункт</button>
+    <div class="save-bar">
+      <button type="submit" class="btn primary">Сохранить</button>
+    </div>
+  </form>
+
+  <!-- Запчасть -->
+  <form id="part" class="screen form" hidden novalidate>
+    <header class="form-head">
+      <button type="button" class="link" data-cancel>Отмена</button>
+      <h1>Деталь</h1>
+    </header>
+
+    <label>Деталь
+      <input type="text" name="name" autocomplete="off">
+    </label>
+    <label>Размер или артикул
+      <input type="text" name="size" autocomplete="off">
+    </label>
+
+    <p class="error" role="alert" hidden></p>
+    <button type="button" class="btn" data-delete hidden>Удалить деталь</button>
+    <div class="save-bar">
+      <button type="submit" class="btn primary">Сохранить</button>
+    </div>
+  </form>
+
+  <!-- Машина -->
+  <form id="car" class="screen form" hidden novalidate>
+    <header class="form-head">
+      <button type="button" class="link" data-cancel>Отмена</button>
+      <h1>Машина</h1>
+    </header>
+
+    <label>Марка и модель
+      <input type="text" name="name" autocomplete="off">
+    </label>
+    <label>Год
+      <input type="text" name="year" inputmode="numeric" autocomplete="off">
+    </label>
+    <label>Двигатель
+      <input type="text" name="engine" autocomplete="off">
+    </label>
+
+    <p class="error" role="alert" hidden></p>
+    <button type="button" class="btn" data-delete hidden>Удалить машину</button>
+    <div class="save-bar">
+      <button type="submit" class="btn primary">Сохранить</button>
+    </div>
+  </form>
+
+  <!-- Подтверждение удаления -->
+  <div id="confirm-sheet" class="menu" hidden>
+    <div class="menu-panel" role="alertdialog" aria-labelledby="confirm-text">
+      <p class="sheet-title" id="confirm-text"></p>
+      <button type="button" class="btn danger" id="confirm-yes">Удалить</button>
+      <button type="button" class="menu-item muted" id="confirm-no">Отмена</button>
+    </div>
+  </div>
+
+  <!-- Фото на весь экран -->
+  <div id="viewer" class="viewer" hidden>
+    <img alt="Фото из записи">
+    <button type="button" class="btn">Закрыть</button>
+  </div>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <script src="db.js"></script>
+  <script src="service.js"></script>
+  <script src="expenses.js"></script>
+  <script src="backup.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
